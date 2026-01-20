@@ -13,8 +13,8 @@ export interface LinkTopic {
   name: string;
 }
 
-export interface User {
+export type User = {
   _id: string;
   username: string;
   avatarUrl?: string;
-}
+} | null
