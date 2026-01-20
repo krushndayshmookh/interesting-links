@@ -1,13 +1,20 @@
 export interface SharedLink {
-  id: string;
+  _id: string;
   url: string;
   description: string;
   title: string;
-  tags: LinkTag[];
+  topics: LinkTopic[];
   createdAt: string;
+  user: User | string;
 }
 
-export interface LinkTag {
-  id: string;
+export interface LinkTopic {
+  _id: string;
   name: string;
+}
+
+export interface User {
+  _id: string;
+  username: string;
+  avatarUrl?: string;
 }
