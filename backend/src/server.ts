@@ -1,81 +1,68 @@
-import cookieParser from 'cookie-parser';
-import cors from 'cors';
-import dotenv from 'dotenv';
-import express from 'express';
-import morgan from 'morgan';
-import path from 'path';
+import cookieParser from 'cookie-parser'
+import cors from 'cors'
+import dotenv from 'dotenv'
+import express from 'express'
+import morgan from 'morgan'
+import path from 'path'
 
-dotenv.config();
+import { initializeDatabase } from './db'
 
-const PORT = Number(process.env.PORT ?? 4000);
-const FRONTEND_ORIGIN = process.env.FRONTEND_ORIGIN ?? 'http://localhost:9000';
+import authRouter from './routes/auth'
+import linksRouter from './routes/links'
+import topicsRouter from './routes/topics'
+
+dotenv.config()
+
+// console.info('Environment:', {
+//   ...process.env,
+// })
+
+const PORT = Number(process.env.PORT ?? 4000)
+const FRONTEND_ORIGIN = process.env.FRONTEND_ORIGIN ?? 'http://localhost:9000'
 const FRONTEND_DIR =
-	process.env.FRONTEND_DIR ?? path.join(__dirname, '../../frontend/dist/spa');
-
-const defaultTopics = [
-	{ id: 'frontend', name: 'Frontend' },
-	{ id: 'backend', name: 'Backend' },
-	{ id: 'devtools', name: 'Dev Tools' },
-	{ id: 'learning', name: 'Learning' },
-	{ id: 'other', name: 'Other' },
-];
+  process.env.FRONTEND_DIR ?? path.join(__dirname, '../../frontend/dist/spa')
 
 export function createServer() {
-	const app = express();
+  const app = express()
 
-	app.use(
-		cors({
-			origin: FRONTEND_ORIGIN,
-			credentials: true,
-		})
-	);
-	app.use(express.json());
-	app.use(cookieParser());
-	app.use(morgan('dev'));
+  app.use(
+    cors({
+      origin: FRONTEND_ORIGIN,
+      credentials: true,
+    }),
+  )
+  app.use(express.json())
+  app.use(cookieParser())
+  app.use(morgan('dev'))
 
-	app.get('/api/health', (_req, res) => {
-		res.json({ status: 'ok' });
-	});
+  app.get('/api/health', (_req, res) => {
+    res.json({ status: 'ok' })
+  })
 
-	app.get('/api/topics', (_req, res) => {
-		res.json({ topics: defaultTopics });
-	});
+  app.use('/api/auth', authRouter)
+  app.use('/api/links', linksRouter)
+  app.use('/api/topics', topicsRouter)
 
-	app.get('/api/links', (_req, res) => {
-		res.json({ links: [] });
-	});
+  // Serve prebuilt frontend SPA from Quasar output
+  app.use(express.static(FRONTEND_DIR))
+  app.get('*', (_req, res) => {
+    res.sendFile(path.join(FRONTEND_DIR, 'index.html'))
+  })
 
-	app.post('/api/links', (_req, res) => {
-		res.status(501).json({ error: 'Link creation not implemented yet' });
-	});
-
-	app.get('/api/auth/github/login', (_req, res) => {
-		res.status(501).json({ error: 'GitHub login not implemented yet' });
-	});
-
-	app.get('/api/auth/github/callback', (_req, res) => {
-		res.status(501).json({ error: 'GitHub callback not implemented yet' });
-	});
-
-	app.post('/api/auth/logout', (_req, res) => {
-		res.status(501).json({ error: 'Logout not implemented yet' });
-	});
-
-	// Serve prebuilt frontend SPA from Quasar output
-	app.use(express.static(FRONTEND_DIR));
-	app.get('*', (_req, res) => {
-		res.sendFile(path.join(FRONTEND_DIR, 'index.html'));
-	});
-
-	return app;
+  return app
 }
 
-const app = createServer();
+const app = createServer()
 
+// Initialize database on startup (not in Vercel)
 if (!process.env.VERCEL) {
-	app.listen(PORT, () => {
-		console.log(`Backend listening on http://localhost:${PORT}`);
-	});
+  initializeDatabase()
+    .then(() => console.log('Database initialized'))
+    .catch((err) => console.error('Database initialization failed:', err))
+
+  app.listen(PORT, () => {
+    console.log(`Backend listening on http://localhost:${PORT}`)
+  })
 }
 
-export default app;
+export default app
