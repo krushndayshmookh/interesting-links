@@ -19,3 +19,6 @@ pnpm-debug.log*
 # Deploy secrets (scripts/deploy.sh reads secrets/links.env)
 secrets/*
 !secrets/links.env.example
+
+# local tooling (screenshots, test scripts)
+.cache

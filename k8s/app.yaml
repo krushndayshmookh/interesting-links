@@ -52,17 +52,14 @@ spec:
               value: 0.0.0.0
             - name: MONGODB_DB_NAME
               value: interesting-links
-            - name: GITHUB_CALLBACK_URL
-              value: https://links.dayshmookh.work/api/auth/github/callback
             - name: FRONTEND_ORIGIN
               value: https://links.dayshmookh.work
-            # Comma separated GitHub usernames that may sign in (and therefore add
-            # links). Empty would let ANY GitHub account sign in and post.
-            - name: ALLOWED_GITHUB_LOGINS
-              value: krushndayshmookh
+            # Name shown as the author of the links (there is one owner).
+            - name: OWNER_NAME
+              value: Krushn
           envFrom:
             # Built by scripts/deploy.sh from secrets/links.env (gitignored):
-            # MONGODB_URI, GITHUB_CLIENT_ID, GITHUB_CLIENT_SECRET, JWT_SECRET
+            # MONGODB_URI, LINKS_PASSWORD, JWT_SECRET
             - secretRef:
                 name: links-env
           # /api/health pings MongoDB and answers 503 when it is unreachable.

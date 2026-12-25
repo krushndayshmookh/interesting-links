@@ -1,20 +1,25 @@
-export interface SharedLink {
-  _id: string;
-  url: string;
-  description: string;
-  title: string;
-  topics: LinkTopic[];
-  createdAt: string;
-  user: User | string;
-}
-
 export interface LinkTopic {
-  _id: string;
   name: string;
 }
 
-export type User = {
+export interface SharedLink {
+  id: string;
+  url: string;
+  title: string;
+  description: string;
+  topics: LinkTopic[];
+  createdAt: string;
+  user: { username: string };
+}
+
+export interface User {
   _id: string;
   username: string;
-  avatarUrl?: string;
-} | null
+}
+
+export interface LinkInput {
+  url: string;
+  title: string;
+  description: string;
+  topics: LinkTopic[];
+}

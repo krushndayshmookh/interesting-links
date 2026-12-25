@@ -1,46 +1,49 @@
 import { ref } from 'vue';
 import { api } from 'boot/axios';
 import type { User } from 'src/components/models';
+import { apiError } from './apiError';
 
-const user = ref<User>(null);
-const loading = ref(false);
+const user = ref<User | null>(null);
+const checked = ref(false);
+let pending: Promise<void> | null = null;
 
 export function useAuth() {
-  const isAuthenticated = () => user.value !== null;
+  /** Asks the server who is signed in. Safe to call many times: one request is shared. */
+  function fetchUser(): Promise<void> {
+    pending ??= api
+      .get<{ user: User | null }>('/auth/me')
+      .then((response) => {
+        user.value = response.data.user;
+      })
+      .catch(() => {
+        user.value = null;
+      })
+      .finally(() => {
+        checked.value = true;
+      });
+    return pending;
+  }
 
-  async function fetchUser() {
-    loading.value = true;
+  /** Returns null on success, or a message to show. */
+  async function login(password: string): Promise<string | null> {
     try {
-      const response = await api.get<{ user: User }>('/auth/me');
+      const response = await api.post<{ user: User }>('/auth/login', { password });
       user.value = response.data.user;
+      return null;
     } catch (error) {
-      console.error('Failed to fetch user:', error);
-      user.value = null;
-    } finally {
-      loading.value = false;
+      return apiError(error, 'Could not sign in. Try again.').message;
     }
   }
 
-  async function logout() {
+  async function logout(): Promise<boolean> {
     try {
       await api.post('/auth/logout');
       user.value = null;
-    } catch (error) {
-      console.error('Logout failed:', error);
+      return true;
+    } catch {
+      return false;
     }
   }
 
-  function loginWithGitHub() {
-    const url = process.env.NODE_ENV == 'development' ? 'http://localhost:4000/api' : '/api';
-    window.location.href = `${url}/auth/github/login/`;
-  }
-
-  return {
-    user,
-    loading,
-    isAuthenticated,
-    fetchUser,
-    logout,
-    loginWithGitHub,
-  };
+  return { user, checked, fetchUser, login, logout };
 }

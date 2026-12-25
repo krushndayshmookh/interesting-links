@@ -44,7 +44,7 @@ export async function initializeDatabase() {
 
   // Create indexes
   await db.collection('links').createIndex({ createdAt: -1 })
-  await db.collection('links').createIndex({ user: 1 })
+  await db.collection('links').createIndex({ url: 1 })
   await db.collection('links').createIndex({ 'topics.name': 1 })
 
   // Seed topics if they don't exist

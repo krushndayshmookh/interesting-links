@@ -20,7 +20,7 @@ APP=links
 SECRET=links-env
 ENV_FILE=secrets/links.env
 # Keys that must have a value in ${ENV_FILE}. Empty: the app needs no secret.
-REQUIRED_KEYS=(MONGODB_URI GITHUB_CLIENT_ID GITHUB_CLIENT_SECRET JWT_SECRET)
+REQUIRED_KEYS=(MONGODB_URI LINKS_PASSWORD JWT_SECRET)
 
 die() { echo "deploy: $*" >&2; exit 1; }
 
@@ -56,7 +56,7 @@ if [[ ${#REQUIRED_KEYS[@]} -gt 0 ]]; then
     SECRET_HASH="$(sha256sum "$ENV_FILE" | cut -c1-16)"
   else
     $KUBECTL -n "$NS" get secret "$SECRET" >/dev/null 2>&1 \
-      || die "secret ${NS}/${SECRET} is missing. Create ${ENV_FILE} from ${ENV_FILE}.example first."
+      || die "secret ${NS}/${SECRET} is missing. Run scripts/bootstrap-db.sh (or create ${ENV_FILE} from ${ENV_FILE}.example) first."
   fi
 fi
 

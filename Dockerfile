@@ -32,9 +32,9 @@ RUN pnpm install --frozen-lockfile --prod --ignore-scripts --filter backend
 
 # ---- runtime ----
 FROM node:22-alpine
-# Secrets (MONGODB_URI, GITHUB_CLIENT_ID, GITHUB_CLIENT_SECRET, JWT_SECRET) come from the
-# environment at start. With NODE_ENV=production the server refuses to start without a
-# real JWT_SECRET.
+# Secrets (MONGODB_URI, LINKS_PASSWORD, JWT_SECRET) come from the environment at start.
+# With NODE_ENV=production the server refuses to start without LINKS_PASSWORD and a real
+# JWT_SECRET.
 ENV NODE_ENV=production PORT=4000 HOST=0.0.0.0
 WORKDIR /app
 COPY --from=prod-deps --chown=node:node /app/node_modules ./node_modules

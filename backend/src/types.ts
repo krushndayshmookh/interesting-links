@@ -1,12 +1,4 @@
-import { ObjectId } from 'mongodb'
-
-export interface User {
-  _id?: ObjectId
-  githubId: string
-  username: string
-  avatarUrl?: string
-  createdAt: Date
-}
+import type { ObjectId } from 'mongodb'
 
 export interface Topic {
   _id?: ObjectId
@@ -18,12 +10,7 @@ export interface Link {
   url: string
   title: string
   description?: string
-  user?: ObjectId | User | string
-  topics?: ObjectId[] | Topic[] | string[]
+  topics?: { name: string }[]
   createdAt: Date
-}
-
-export interface JWTPayload {
-  _id: ObjectId | string
-  username: string
+  updatedAt?: Date
 }
