@@ -8,19 +8,35 @@ const DB_NAME = process.env.MONGODB_DB_NAME || 'interesting-links'
 
 let cachedClient: MongoClient | null = null
 let cachedDb: Db | null = null
+let connecting: Promise<Db> | null = null
 
 export async function connectToDatabase(): Promise<Db> {
   if (cachedDb && cachedClient) {
     return cachedDb
   }
 
-  const client = await MongoClient.connect(MONGODB_URI)
-  const db = client.db(DB_NAME)
+  // Share one in-flight connection attempt between concurrent callers.
+  if (!connecting) {
+    connecting = MongoClient.connect(MONGODB_URI, {
+      serverSelectionTimeoutMS: 5000,
+    })
+      .then((client) => {
+        cachedClient = client
+        cachedDb = client.db(DB_NAME)
+        return cachedDb
+      })
+      .finally(() => {
+        connecting = null
+      })
+  }
 
-  cachedClient = client
-  cachedDb = db
+  return connecting
+}
 
-  return db
+// Used by /api/health: rejects when the database cannot be reached.
+export async function pingDatabase(): Promise<void> {
+  const db = await connectToDatabase()
+  await db.command({ ping: 1 })
 }
 
 export async function initializeDatabase() {

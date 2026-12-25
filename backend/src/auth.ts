@@ -1,7 +1,31 @@
 import jwt from 'jsonwebtoken'
 import type { JWTPayload, User } from './types'
 
-const JWT_SECRET = process.env.JWT_SECRET || 'dev-secret-change-in-production'
+const DEV_JWT_SECRET = 'dev-secret-change-in-production'
+const JWT_SECRET = process.env.JWT_SECRET || DEV_JWT_SECRET
+
+// Refuse to run in production with a missing or publicly known signing secret:
+// anyone could forge a login cookie.
+if (
+  process.env.NODE_ENV === 'production' &&
+  (JWT_SECRET === DEV_JWT_SECRET ||
+    JWT_SECRET === 'your-secure-random-secret-here')
+) {
+  throw new Error(
+    'JWT_SECRET must be set to a private random value when NODE_ENV=production',
+  )
+}
+
+// Comma separated GitHub usernames allowed to log in. Empty = any GitHub user.
+const ALLOWED_GITHUB_LOGINS = (process.env.ALLOWED_GITHUB_LOGINS || '')
+  .split(',')
+  .map((login) => login.trim().toLowerCase())
+  .filter(Boolean)
+
+export function isGitHubLoginAllowed(login: string): boolean {
+  if (ALLOWED_GITHUB_LOGINS.length === 0) return true
+  return ALLOWED_GITHUB_LOGINS.includes(login.toLowerCase())
+}
 const GITHUB_CLIENT_ID = process.env.GITHUB_CLIENT_ID || ''
 const GITHUB_CLIENT_SECRET = process.env.GITHUB_CLIENT_SECRET || ''
 const GITHUB_CALLBACK_URL =

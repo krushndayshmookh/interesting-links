@@ -1,0 +1,8 @@
+# Applied by scripts/deploy.sh (which fills in the image). The links-env Secret is
+# created by scripts/deploy.sh from secrets/links.env and is not listed here.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+  - namespace.yaml
+  - app.yaml
+  - ingress.yaml

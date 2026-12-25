@@ -1,3 +1,4 @@
+import crypto from 'crypto'
 import express from 'express'
 
 import {
@@ -6,11 +7,21 @@ import {
   exchangeGitHubCode,
   getGitHubUser,
   verifyToken,
+  isGitHubLoginAllowed,
 } from '../auth'
 import { connectToDatabase } from '../db'
 import type { User } from '../types'
 
 const router = express.Router()
+
+const isProduction = process.env.NODE_ENV === 'production'
+const STATE_COOKIE = 'oauth_state'
+const cookieBase = {
+  httpOnly: true,
+  secure: isProduction,
+  sameSite: 'lax' as const,
+  path: '/',
+}
 
 // Get current user from token
 router.get('/me', (req, res) => {
@@ -29,14 +40,28 @@ router.get('/me', (req, res) => {
 
 // GitHub OAuth login
 router.get('/github/login', (_req, res) => {
-  const state = Math.random().toString(36).substring(7)
+  // Random state, remembered in a short-lived cookie and compared in the callback
+  // (protects the OAuth flow against login CSRF).
+  const state = crypto.randomBytes(24).toString('hex')
+  res.cookie(STATE_COOKIE, state, { ...cookieBase, maxAge: 10 * 60 * 1000 })
   const authUrl = getGitHubAuthUrl(state)
   res.redirect(authUrl)
 })
 
 // GitHub OAuth callback
 router.get('/github/callback', async (req, res) => {
-  const { code } = req.query
+  const { code, state } = req.query
+
+  const expectedState = req.cookies[STATE_COOKIE]
+  res.clearCookie(STATE_COOKIE, cookieBase)
+  if (
+    typeof state !== 'string' ||
+    typeof expectedState !== 'string' ||
+    state.length !== expectedState.length ||
+    !crypto.timingSafeEqual(Buffer.from(state), Buffer.from(expectedState))
+  ) {
+    return res.redirect('/?error=bad_state')
+  }
 
   if (!code || typeof code !== 'string') {
     return res.redirect('/?error=no_code')
@@ -51,6 +76,11 @@ router.get('/github/callback', async (req, res) => {
     const githubUser = await getGitHubUser(tokenData.access_token)
     if (!githubUser) {
       return res.redirect('/?error=no_user')
+    }
+
+    if (!isGitHubLoginAllowed(githubUser.login)) {
+      console.warn(`Login refused for GitHub user ${githubUser.login}`)
+      return res.redirect('/?error=not_allowed')
     }
 
     const db = await connectToDatabase()
@@ -77,9 +107,7 @@ router.get('/github/callback', async (req, res) => {
     })
 
     res.cookie('auth_token', token, {
-      httpOnly: true,
-      secure: process.env.NODE_ENV === 'production',
-      sameSite: 'lax',
+      ...cookieBase,
       maxAge: 7 * 24 * 60 * 60 * 1000, // 7 days
     })
 
@@ -92,7 +120,7 @@ router.get('/github/callback', async (req, res) => {
 
 // Logout
 router.post('/logout', (_req, res) => {
-  res.clearCookie('auth_token')
+  res.clearCookie('auth_token', cookieBase)
   res.json({ success: true })
 })
 

@@ -5,7 +5,7 @@ import express from 'express'
 import morgan from 'morgan'
 import path from 'path'
 
-import { initializeDatabase } from './db'
+import { initializeDatabase, pingDatabase } from './db'
 
 import authRouter from './routes/auth'
 import linksRouter from './routes/links'
@@ -18,12 +18,18 @@ dotenv.config()
 // })
 
 const PORT = Number(process.env.PORT ?? 4000)
+const HOST = process.env.HOST ?? '0.0.0.0'
 const FRONTEND_ORIGIN = process.env.FRONTEND_ORIGIN ?? 'http://localhost:9000'
 const FRONTEND_DIR =
   process.env.FRONTEND_DIR ?? path.join(__dirname, '../../frontend/dist/spa')
 
 export function createServer() {
   const app = express()
+
+  // Behind a TLS-terminating reverse proxy (Traefik, Vercel): trust the first hop
+  // so req.secure / req.ip reflect the original request.
+  app.set('trust proxy', 1)
+  app.disable('x-powered-by')
 
   app.use(
     cors({
@@ -33,10 +39,16 @@ export function createServer() {
   )
   app.use(express.json())
   app.use(cookieParser())
-  app.use(morgan('dev'))
+  app.use(morgan(process.env.NODE_ENV === 'production' ? 'tiny' : 'dev'))
 
-  app.get('/api/health', (_req, res) => {
-    res.json({ status: 'ok' })
+  app.get('/api/health', async (_req, res) => {
+    try {
+      await pingDatabase()
+      res.json({ status: 'ok' })
+    } catch (error) {
+      console.error('Health check failed:', (error as Error).message)
+      res.status(503).json({ status: 'error', error: 'database unavailable' })
+    }
   })
 
   app.use('/api/auth', authRouter)
@@ -60,8 +72,8 @@ if (!process.env.VERCEL) {
     .then(() => console.log('Database initialized'))
     .catch((err) => console.error('Database initialization failed:', err))
 
-  app.listen(PORT, () => {
-    console.log(`Backend listening on http://localhost:${PORT}`)
+  app.listen(PORT, HOST, () => {
+    console.log(`Backend listening on http://${HOST}:${PORT}`)
   })
 }
 

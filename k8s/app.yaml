@@ -1,0 +1,122 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: links
+  namespace: links
+  labels:
+    app: links
+spec:
+  # The app is stateless (state is in MongoDB, sessions are JWT cookies), one replica is
+  # simply enough for a personal site.
+  replicas: 1
+  revisionHistoryLimit: 3
+  strategy:
+    type: RollingUpdate
+    rollingUpdate:
+      maxSurge: 1
+      maxUnavailable: 0
+  selector:
+    matchLabels:
+      app: links
+  template:
+    metadata:
+      labels:
+        app: links
+      annotations:
+        # scripts/deploy.sh sets this to a hash of secrets/links.env, so pods restart
+        # when the secret changes.
+        links/secret-hash: "none"
+    spec:
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1000   # `node` in the node alpine images
+        runAsGroup: 1000
+        fsGroup: 1000
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: links
+          # Placeholder. scripts/deploy.sh rewrites it to the tag it just pushed.
+          image: IMAGE_PLACEHOLDER
+          imagePullPolicy: IfNotPresent
+          ports:
+            - name: http
+              containerPort: 4000
+          env:
+            - name: NODE_ENV
+              value: production
+            - name: PORT
+              value: "4000"
+            - name: HOST
+              value: 0.0.0.0
+            - name: MONGODB_DB_NAME
+              value: interesting-links
+            - name: GITHUB_CALLBACK_URL
+              value: https://links.dayshmookh.work/api/auth/github/callback
+            - name: FRONTEND_ORIGIN
+              value: https://links.dayshmookh.work
+            # Comma separated GitHub usernames that may sign in (and therefore add
+            # links). Empty would let ANY GitHub account sign in and post.
+            - name: ALLOWED_GITHUB_LOGINS
+              value: krushndayshmookh
+          envFrom:
+            # Built by scripts/deploy.sh from secrets/links.env (gitignored):
+            # MONGODB_URI, GITHUB_CLIENT_ID, GITHUB_CLIENT_SECRET, JWT_SECRET
+            - secretRef:
+                name: links-env
+          # /api/health pings MongoDB and answers 503 when it is unreachable.
+          startupProbe:
+            httpGet:
+              path: /api/health
+              port: http
+            periodSeconds: 2
+            timeoutSeconds: 6
+            failureThreshold: 30
+          readinessProbe:
+            httpGet:
+              path: /api/health
+              port: http
+            periodSeconds: 10
+            timeoutSeconds: 6
+            failureThreshold: 3
+          # Liveness is TCP only: restarting the pod does not fix a MongoDB outage.
+          livenessProbe:
+            tcpSocket:
+              port: http
+            periodSeconds: 20
+            timeoutSeconds: 3
+            failureThreshold: 6
+          resources:
+            requests:
+              cpu: 25m
+              memory: 96Mi
+            limits:
+              memory: 256Mi
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]
+          volumeMounts:
+            - name: tmp
+              mountPath: /tmp
+      volumes:
+        - name: tmp
+          emptyDir:
+            sizeLimit: 64Mi
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: links
+  namespace: links
+  labels:
+    app: links
+spec:
+  selector:
+    app: links
+  ports:
+    - name: http
+      port: 80
+      targetPort: http

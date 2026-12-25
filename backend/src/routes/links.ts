@@ -5,10 +5,18 @@ import { z } from 'zod'
 import { authMiddleware, type AuthRequest } from '../middleware'
 
 const createLinkSchema = z.object({
-  url: z.string().url(),
+  // http(s) only: the frontend renders this as an <a href>, so javascript:/data:
+  // URLs would be stored XSS.
+  url: z
+    .string()
+    .max(2000)
+    .url()
+    .refine((value) => /^https?:\/\//i.test(value), {
+      message: 'Only http and https URLs are allowed',
+    }),
   title: z.string().min(1).max(200),
   description: z.string().max(500).optional(),
-  topics: z.array(z.object({ name: z.string() })),
+  topics: z.array(z.object({ name: z.string().max(100) })).max(20),
 })
 
 const router = express.Router()
