@@ -21,6 +21,7 @@
           </div>
 
           <q-input
+            ref="urlField"
             v-model="form.url"
             label="Web address"
             type="url"
@@ -38,6 +39,7 @@
           />
 
           <q-input
+            ref="titleField"
             v-model="form.title"
             label="Title"
             maxlength="200"
@@ -94,7 +96,7 @@
 
 <script setup lang="ts">
 import { reactive, ref, watch } from 'vue';
-import { useQuasar } from 'quasar';
+import { useQuasar, type QInput } from 'quasar';
 import { useAuth } from 'src/composables/useAuth';
 import { useLinks } from 'src/composables/useLinks';
 import { useUi } from 'src/composables/useUi';
@@ -111,6 +113,8 @@ const error = ref('');
 const lookingUp = ref(false);
 const lookupNote = ref<string | undefined>(undefined);
 const titleEdited = ref(false);
+const urlField = ref<QInput | null>(null);
+const titleField = ref<QInput | null>(null);
 
 let lookupTimer: ReturnType<typeof setTimeout> | null = null;
 let lookupSeq = 0;
@@ -170,7 +174,10 @@ async function lookUp(url: string) {
   if (mine !== lookupSeq) return;
   lookingUp.value = false;
   if (title !== '') {
-    if (!titleEdited.value || form.title.trim() === '') form.title = title;
+    if (!titleEdited.value || form.title.trim() === '') {
+      form.title = title;
+      titleField.value?.resetValidation();
+    }
   } else if (form.title.trim() === '') {
     lookupNote.value = "Couldn't read the title from that page. Type one below.";
   }
@@ -181,8 +188,10 @@ watch(
   () => form.url,
   (value) => {
     if (lookupTimer) clearTimeout(lookupTimer);
-    if (!editorOpen.value || editing.value) return;
     const url = normaliseUrl(value ?? '');
+    // A complaint about the address goes away as soon as the address is fine.
+    if (url) urlField.value?.resetValidation();
+    if (!editorOpen.value || editing.value) return;
     if (!url || url === lastLookedUp) return;
     lookupTimer = setTimeout(() => {
       void lookUp(url);

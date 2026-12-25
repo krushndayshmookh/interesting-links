@@ -6,6 +6,9 @@ dotenv.config()
 const MONGODB_URI = process.env.MONGODB_URI || 'mongodb://localhost:27017'
 const DB_NAME = process.env.MONGODB_DB_NAME || 'interesting-links'
 
+// Always offered when adding a link, even when no link uses them yet.
+export const DEFAULT_TOPICS = ['Frontend', 'Backend', 'Dev Tools', 'Learning', 'Other']
+
 let cachedClient: MongoClient | null = null
 let cachedDb: Db | null = null
 let connecting: Promise<Db> | null = null
@@ -52,13 +55,7 @@ export async function initializeDatabase() {
   if (topicsCount === 0) {
     await db
       .collection('topics')
-      .insertMany([
-        { name: 'Frontend' },
-        { name: 'Backend' },
-        { name: 'Dev Tools' },
-        { name: 'Learning' },
-        { name: 'Other' },
-      ])
+      .insertMany(DEFAULT_TOPICS.map((name) => ({ name })))
   }
 
   return db

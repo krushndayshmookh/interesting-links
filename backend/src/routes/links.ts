@@ -2,7 +2,7 @@ import express from 'express'
 import { ObjectId, type Db, type Filter } from 'mongodb'
 import { z } from 'zod'
 
-import { connectToDatabase } from '../db'
+import { connectToDatabase, DEFAULT_TOPICS } from '../db'
 import { fetchPagePreview } from '../preview'
 import { OWNER, requireAuth } from '../session'
 import type { Link, Topic } from '../types'
@@ -67,6 +67,16 @@ async function normaliseTopics(db: Db, topics: { name: string }[]) {
     if (!out.some((t) => t.name === finalName)) out.push({ name: finalName })
   }
   return out
+}
+
+// Topics that no link uses any more (a fixed typo, a deleted link) stop being suggested.
+async function pruneTopics(db: Db) {
+  try {
+    const used = (await db.collection<Link>('links').distinct('topics.name')) as string[]
+    await db.collection<Topic>('topics').deleteMany({ name: { $nin: [...used, ...DEFAULT_TOPICS] } })
+  } catch (error) {
+    console.error('Prune topics error:', (error as Error).message)
+  }
 }
 
 function badRequest(res: express.Response, error: z.ZodError) {
@@ -155,6 +165,7 @@ router.put('/:id', requireAuth, async (req, res) => {
       { returnDocument: 'after' },
     )
     if (!updated) return res.status(404).json({ error: 'Link not found' })
+    await pruneTopics(db)
     res.json({ link: serialize(updated) })
   } catch (error) {
     console.error('Update link error:', error)
@@ -169,6 +180,7 @@ router.delete('/:id', requireAuth, async (req, res) => {
     const db = await connectToDatabase()
     const result = await db.collection<Link>('links').deleteOne({ _id: id })
     if (result.deletedCount === 0) return res.status(404).json({ error: 'Link not found' })
+    await pruneTopics(db)
     res.json({ success: true })
   } catch (error) {
     console.error('Delete link error:', error)

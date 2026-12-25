@@ -110,11 +110,19 @@
               </div>
             </article>
             <div v-if="user" class="link-row__actions">
-              <q-btn flat round icon="edit" :aria-label="`Edit ${link.title}`" @click="openEditor(link)">
-                <q-tooltip>Edit</q-tooltip>
-              </q-btn>
-              <q-btn flat round icon="delete_outline" :aria-label="`Delete ${link.title}`" @click="confirmDelete(link)">
-                <q-tooltip>Delete</q-tooltip>
+              <q-btn flat round icon="more_vert" :aria-label="`Edit or delete ${link.title}`">
+                <q-menu auto-close anchor="bottom right" self="top right">
+                  <q-list style="min-width: 160px">
+                    <q-item clickable @click="openEditor(link)">
+                      <q-item-section avatar><q-icon name="edit" /></q-item-section>
+                      <q-item-section>Edit</q-item-section>
+                    </q-item>
+                    <q-item clickable @click="confirmDelete(link)">
+                      <q-item-section avatar><q-icon name="delete_outline" /></q-item-section>
+                      <q-item-section>Delete</q-item-section>
+                    </q-item>
+                  </q-list>
+                </q-menu>
               </q-btn>
             </div>
           </li>
