@@ -2,6 +2,7 @@ import express, { type Request } from 'express'
 import net from 'net'
 import { z } from 'zod'
 
+import { createCentralLogin } from '../central-login'
 import {
   endSession,
   getSessionUser,
@@ -11,6 +12,16 @@ import {
 } from '../session'
 
 const router = express.Router()
+
+// Sign-in at the central login server. Only Krushn's account is allowed there, so whoever
+// comes back is the owner.
+const central = createCentralLogin({ onSignIn: (_req, res) => startSession(res) })
+router.get('/login', central.login)
+router.get('/callback', central.callback)
+router.get('/status', (_req, res) => {
+  res.set('Cache-Control', 'no-store')
+  res.json({ central: central.enabled })
+})
 
 // ---- failed-attempt limiter (in memory: one replica, resets on restart) ----
 const WINDOW_MS = 15 * 60 * 1000

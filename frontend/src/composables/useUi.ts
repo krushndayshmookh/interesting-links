@@ -11,6 +11,8 @@ const editorOpen = ref(false);
 const editing = ref<SharedLink | null>(null);
 const prefill = ref<Prefill | null>(null);
 let afterSignIn: (() => void) | null = null;
+// Where central sign-in, which leaves the page, comes back to.
+const returnTo = ref('/');
 
 export function useUi() {
   function openEditor(link: SharedLink | null = null, withPrefill: Prefill | null = null) {
@@ -19,8 +21,9 @@ export function useUi() {
     editorOpen.value = true;
   }
 
-  function requestSignIn(then: (() => void) | null = null) {
+  function requestSignIn(then: (() => void) | null = null, comeBackTo = '/') {
     afterSignIn = then;
+    returnTo.value = comeBackTo;
     signInOpen.value = true;
   }
 
@@ -31,5 +34,5 @@ export function useUi() {
     next?.();
   }
 
-  return { signInOpen, editorOpen, editing, prefill, openEditor, requestSignIn, signedIn };
+  return { signInOpen, returnTo, editorOpen, editing, prefill, openEditor, requestSignIn, signedIn };
 }

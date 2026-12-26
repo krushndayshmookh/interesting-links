@@ -276,11 +276,12 @@ function takeSharedLink() {
     .map((value) => /https?:\/\/\S+/.exec(value ?? '')?.[0])
     .find((value) => value !== undefined);
   if (!url) return;
+  const here = window.location.pathname + window.location.search;
   window.history.replaceState(null, '', window.location.pathname + window.location.hash);
   const start = () => openEditor(null, { url, title: /^https?:\/\//.test(title.trim()) ? '' : title.trim() });
   void fetchUser().then(() => {
     if (user.value) start();
-    else requestSignIn(start);
+    else requestSignIn(start, here);
   });
 }
 
